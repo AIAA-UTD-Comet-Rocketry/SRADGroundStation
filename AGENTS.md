@@ -14,8 +14,10 @@ design decision a future maintainer would ask "why?" about, add it to
 Ground station for UTD Comet Rocketry (IREC 2027 **Team 1100**, **10K Liquid** category). The
 vehicle is **Hestia**, powered by our liquid engine **RANGER-1** (nitrous oxide + isopropyl
 alcohol). These live in the `[mission]` / `[rocket]` config sections (`GET /api/mission`), not
-hardcoded in the UI. A Raspberry Pi receives the
-rocket's telemetry over a serial radio, logs it to disk, and shows it in a browser dashboard.
+hardcoded in the UI. The 10K target apogee is `[mission].target_apogee_ft`. Hestia flies
+**airbrakes** controlled by the flight computer; the ground only displays
+`airbrake_deploy_pct` / `predicted_apogee_m` (proposed packet fields) and never commands them.
+A Raspberry Pi receives the rocket's telemetry over a serial radio, logs it to disk, and shows it in a browser dashboard.
 Python FastAPI backend + React/TypeScript frontend. It must work **fully offline** at the
 launch site.
 
@@ -64,7 +66,7 @@ backend/ground_station/
   rocket_model.py    parses the OpenRocket .ork (outline, fins, predicted flight)
   sources/
     base.py          TelemetrySource ABC, SourcePacket, RejectedPacket
-    simulation.py    synthetic flight (labelled SIMULATION)
+    simulation.py    synthetic flight (labelled SIMULATION), incl. simulated airbrakes
     serial_lora.py   LIVE: serial port reader, framing + decoder selection
     decoders.py      fc_uart_v1 (29-byte binary) and jsonl decoders -> FlightData
     xbee.py          XBee API-mode frame parsing + read-only RSSI query
@@ -80,6 +82,7 @@ frontend/src/
   prefs.ts           per-browser prefs in localStorage
   v3/shell.tsx       sidebar (VIEWS list), banner, collapse
   v3/panels.tsx      dashboard cards; v3/derive.ts derived values
+  v3/Airbrakes.tsx   airbrake card, target apogee + miss helpers
   v3/*               Chart (uPlot), TrackMap, VideoView, LogoScene, SidebarRocket, icons
   styles.css         all styles; CSS variables for light/dark themes
 config/              example TOML (the real one is git-ignored)

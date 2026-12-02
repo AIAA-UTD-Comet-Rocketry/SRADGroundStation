@@ -1,10 +1,21 @@
-import type { TelemetryFrame } from "../types";
+import type { FlightEvent, TelemetryFrame } from "../types";
 
 export interface Derived {
   /** chart x (s): flight time, or FC clock when the packet has no flight time */
   x: number[];
   alt: (number | null)[];
   vel: (number | null)[];
+  /** airbrake deployment %, and the flight computer's predicted apogee (m), per frame */
+  brake: (number | null)[];
+  predApo: (number | null)[];
+  /** last predicted apogee the FC sent (it stops sending after apogee) */
+  lastPredApogeeM: number | null;
+  /** true once any packet carried airbrake data */
+  hasAirbrakes: boolean;
+  /** chart x of the first descent packet (the brakes' work is done by then) */
+  descentX: number | null;
+  /** first packet reporting the airbrakes open, as a timeline event */
+  airbrakeEvent: FlightEvent | null;
   usesFlightTime: boolean;
   /** x-value of liftoff on the same axis, for lining up the OpenRocket prediction */
   liftoffX: number | null;
@@ -38,6 +49,12 @@ export function derive(frames: TelemetryFrame[], serverTimeIso: string | null): 
   const x: number[] = [];
   const alt: (number | null)[] = [];
   const vel: (number | null)[] = [];
+  const brake: (number | null)[] = [];
+  const predApo: (number | null)[] = [];
+  let lastPredApogeeM: number | null = null;
+  let hasAirbrakes = false;
+  let descentX: number | null = null;
+  let airbrakeEvent: FlightEvent | null = null;
   let liftoffFc: number | null = null;
   let maxAltM: number | null = null;
   let origin: Derived["origin"] = null;
@@ -50,6 +67,19 @@ export function derive(frames: TelemetryFrame[], serverTimeIso: string | null): 
     if (liftoffFc == null && !usesFlightTime && d.fc_time_s != null && d.phase !== "PAD" && d.phase !== "UNKNOWN") {
       liftoffFc = d.fc_time_s;
     }
+    if (d.predicted_apogee_m != null) lastPredApogeeM = d.predicted_apogee_m;
+    if (d.airbrake_deploy_pct != null) hasAirbrakes = true;
+    // Taken from what the flight computer reports, not inferred on the ground.
+    if (!airbrakeEvent && d.airbrake_deploy_pct != null && d.airbrake_deploy_pct > 0.5) {
+      airbrakeEvent = {
+        received_at_utc: f.received_at_utc,
+        flight_time_s: d.flight_time_s,
+        sequence: d.sequence,
+        name: "Airbrakes deployed",
+        from_phase: d.phase,
+        to_phase: d.phase,
+      };
+    }
     if (d.altitude_agl_m != null) maxAltM = Math.max(maxAltM ?? -Infinity, d.altitude_agl_m);
     if (d.latitude_deg != null && d.longitude_deg != null && d.gps_fix !== false) {
       origin = origin ?? { lat: d.latitude_deg, lon: d.longitude_deg };
@@ -58,9 +88,12 @@ export function derive(frames: TelemetryFrame[], serverTimeIso: string | null): 
     }
     const t = d.flight_time_s ?? d.fc_time_s;
     if (t == null) continue;
+    if (descentX == null && (d.phase === "APOGEE" || d.phase === "DROGUE" || d.phase === "MAIN" || d.phase === "LANDED")) descentX = t;
     x.push(t);
     alt.push(d.altitude_agl_m);
     vel.push(d.vertical_velocity_mps);
+    brake.push(d.airbrake_deploy_pct ?? null);
+    predApo.push(d.predicted_apogee_m ?? null);
   }
 
   // 30 s deltas, measured on the chart's own time axis
@@ -110,6 +143,12 @@ export function derive(frames: TelemetryFrame[], serverTimeIso: string | null): 
     x,
     alt,
     vel,
+    brake,
+    predApo,
+    lastPredApogeeM,
+    hasAirbrakes,
+    descentX,
+    airbrakeEvent,
     usesFlightTime,
     liftoffX: usesFlightTime ? 0 : liftoffFc,
     maxAltM,

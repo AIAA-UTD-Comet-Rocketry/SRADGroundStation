@@ -9,7 +9,10 @@ screen.
 
 IREC 2027, **Team 1100**, **10K Liquid** category. The rocket is **Hestia**, flown on our own
 liquid engine **RANGER-1**: nitrous oxide (oxidizer) and isopropyl alcohol (fuel), fed by the
-nitrous's own pressure. Aiming for 10,000 ft.
+nitrous's own pressure. Aiming for 10,000 ft: IREC scores how close we get, so Hestia has
+**airbrakes** that the flight computer opens after burnout to bleed off extra speed. The
+dashboard shows how far they're deployed, the computer's predicted apogee, and the final miss
+against the 10,000 ft target. (The ground station only watches; the rocket controls them.)
 
 ## The pieces
 

@@ -35,6 +35,9 @@ export function FlightChart({
   colorVar,
   theme,
   version,
+  refLine = null,
+  yRange,
+  showLegend = true,
 }: {
   title: string;
   icon: ReactNode;
@@ -45,9 +48,17 @@ export function FlightChart({
   colorVar: string;
   theme: Theme;
   version: number;
+  /** dashed horizontal reference, e.g. the target apogee */
+  refLine?: { y: number; label: string } | null;
+  /** fixed y-axis range (otherwise auto) */
+  yRange?: [number, number];
+  showLegend?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const plot = useRef<uPlot | null>(null);
+  // read by the draw hook, so changing it (e.g. units) doesn't rebuild the chart
+  const ref = useRef(refLine);
+  ref.current = refLine;
   const hasPred = !!predicted && predicted.x.length > 0;
 
   useEffect(() => {
@@ -61,7 +72,20 @@ export function FlightChart({
       height: Math.max(140, el.clientHeight),
       legend: { show: false },
       cursor: { show: false },
-      scales: { x: { time: false } },
+      scales: {
+        x: { time: false },
+        y: yRange
+          ? { range: yRange }
+          : {
+              // keep the reference line in view
+              range: (_u, min, max) => {
+                const r = ref.current?.y;
+                const lo = r != null ? Math.min(min, r) : min;
+                const hi = r != null ? Math.max(max, r * 1.08) : max;
+                return uPlot.rangeNum(lo, hi, 0.1, true);
+              },
+            },
+      },
       axes: [
         { stroke: axis, grid: { stroke: grid }, ticks: { stroke: grid }, values: (_u, vals) => vals.map((v) => fmtMmSs(v)), label: "Flight time", labelSize: 20, size: 40, font: "12px Inter, system-ui", labelFont: "12px Inter, system-ui" },
         { stroke: axis, grid: { stroke: grid }, ticks: { stroke: grid }, label: axisLabel, labelSize: 20, size: 64, font: "12px Inter, system-ui", labelFont: "12px Inter, system-ui" },
@@ -84,6 +108,26 @@ export function FlightChart({
       ],
       hooks: {
         draw: [
+          (u: uPlot) => {
+            const r = ref.current;
+            if (!r) return;
+            const y = u.valToPos(r.y, "y", true);
+            const ctx = u.ctx;
+            ctx.save();
+            ctx.setLineDash([4 * devicePixelRatio, 4 * devicePixelRatio]);
+            ctx.lineWidth = 1.5 * devicePixelRatio;
+            ctx.strokeStyle = cssVar("--c-target");
+            ctx.beginPath();
+            ctx.moveTo(u.bbox.left, y);
+            ctx.lineTo(u.bbox.left + u.bbox.width, y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = cssVar("--c-target");
+            ctx.font = `600 ${11 * devicePixelRatio}px Inter, system-ui`;
+            ctx.textAlign = "right";
+            ctx.fillText(r.label, u.bbox.left + u.bbox.width - 6 * devicePixelRatio, y - 6 * devicePixelRatio);
+            ctx.restore();
+          },
           (u: uPlot) => {
             const ys = u.data[1];
             let i = ys.length - 1;
@@ -113,7 +157,7 @@ export function FlightChart({
       plot.current?.destroy();
       plot.current = null;
     };
-  }, [theme, hasPred, colorVar, axisLabel]);
+  }, [theme, hasPred, colorVar, axisLabel, yRange?.[0], yRange?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!plot.current) return;
@@ -129,7 +173,8 @@ export function FlightChart({
       className="chart-card"
       right={
         <div className="chart-right">
-          <span className="legend">
+          {showLegend && (
+            <span className="legend">
             <span className="lg" style={{ borderColor: `var(${colorVar})` }} />
             Live
             {hasPred && (
@@ -138,7 +183,8 @@ export function FlightChart({
                 Predicted
               </>
             )}
-          </span>
+            </span>
+          )}
           <span className="headline" style={{ color: `var(${colorVar})` }}>
             {headline}
           </span>

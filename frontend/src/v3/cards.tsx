@@ -78,7 +78,23 @@ function Delta({ v, unit, digits = 0 }: { v: number | null; unit: string; digits
   );
 }
 
-export function KpiRow({ latest, derived, u, state }: { latest: TelemetryFrame | null; derived: Derived; u: UnitFmt; state: DataState }) {
+export function KpiRow({
+  latest,
+  derived,
+  u,
+  state,
+  targetM = null,
+  missM = null,
+}: {
+  latest: TelemetryFrame | null;
+  derived: Derived;
+  u: UnitFmt;
+  state: DataState;
+  /** category target apogee, m */
+  targetM?: number | null;
+  /** apogee minus target, m, once apogee has happened */
+  missM?: number | null;
+}) {
   const d = latest?.data;
   const acc = accelOf(latest);
   const accIsBody = d?.acceleration_mps2 == null && d?.accel_z_mps2 != null;
@@ -97,7 +113,27 @@ export function KpiRow({ latest, derived, u, state }: { latest: TelemetryFrame |
         state={state}
         sub={accIsBody ? <span className="dim">axis TBC, as reported</span> : <Delta v={u.g(derived.delta30.acc)} unit="g" digits={1} />}
       />
-      <Kpi icon={Icon.trophy()} label="Max Altitude (Live)" value={k(u.alt(derived.maxAltM))} unit={u.altUnit} state={state === "nodata" ? "nodata" : "ok"} sub={<span className="dim">this session</span>} />
+      <Kpi
+        icon={Icon.trophy()}
+        label="Max Altitude (Live)"
+        value={k(u.alt(derived.maxAltM))}
+        unit={u.altUnit}
+        state={state === "nodata" ? "nodata" : "ok"}
+        sub={
+          missM != null ? (
+            <span className={Math.abs(missM) <= 30.48 ? "ok-text" : "warn-text"}>
+              {missM >= 0 ? "+" : "−"}
+              {fmt(Math.abs(u.alt(missM) ?? 0))} {u.altUnit} vs target
+            </span>
+          ) : targetM != null ? (
+            <span className="dim">
+              target {fmt(u.alt(targetM))} {u.altUnit}
+            </span>
+          ) : (
+            <span className="dim">this session</span>
+          )
+        }
+      />
       <Kpi icon={Icon.arrows()} label="Range (Ground)" value={k(u.dist(range), 2)} unit={u.distUnit} state={state} sub={<span className="dim">from first GPS fix</span>} />
       <Kpi
         icon={Icon.clock()}
@@ -188,6 +224,8 @@ export function RocketStatusCard({
     ["Velocity", d?.vertical_velocity_mps != null ? `${fmt(u.vel(d.vertical_velocity_mps))} ${u.velUnit}` : "—"],
     ["Apogee (OpenRocket)", pred?.max_altitude_m != null ? `${fmt(u.alt(pred.max_altitude_m))} ${u.altUnit}` : "—"],
   ];
+  // Only rockets whose packets carry airbrake data get the row (None is "not in packet", not 0%).
+  if (d?.airbrake_deploy_pct != null) rows.splice(5, 0, ["Airbrakes", `${fmt(d.airbrake_deploy_pct)}% deployed`]);
   return (
     <Card title="Live Rocket Status" icon={Icon.rocket()} className="rocket-card">
       <div className="rocket-card-body">

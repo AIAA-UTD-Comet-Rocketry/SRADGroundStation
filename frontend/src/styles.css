@@ -28,6 +28,8 @@
   --info-soft: rgba(56, 189, 248, 0.14);
   --c-alt: #38bdf8;
   --c-vel: #ff7a1a;
+  --c-brake: #a78bfa;
+  --c-target: #22c55e;
   --pred: #fbbf24;
   --chart-axis: #8392ad;
   --chart-grid: rgba(131, 146, 173, 0.14);
@@ -65,6 +67,8 @@
   --info-soft: rgba(37, 99, 235, 0.1);
   --c-alt: #2563eb;
   --c-vel: #f97316;
+  --c-brake: #7c3aed;
+  --c-target: #15803d;
   --pred: #d97706;
   --chart-axis: #64708a;
   --chart-grid: rgba(15, 27, 51, 0.08);
@@ -84,6 +88,7 @@ body { background: var(--bg); color: var(--text); font-family: "Inter", system-u
 .dim { color: var(--dim); }
 .small { font-size: 12px; }
 .warn-text { color: var(--warn); }
+.ok-text { color: var(--ok); }
 button { font: inherit; }
 
 /* ---------------- shell ---------------- */
@@ -308,6 +313,7 @@ button:disabled, select:disabled { opacity: .45; cursor: not-allowed; }
 .view { display: grid; gap: 14px; align-content: start; }
 .view-telemetry { grid-template-columns: minmax(0, 1fr) 380px; }
 .col-2 { display: grid; grid-template-rows: 1fr 1fr; gap: 14px; min-height: 620px; }
+.col-2.three { grid-template-rows: 340px 280px 270px; min-height: 0; align-self: start; }
 .col-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .view-map { grid-template-columns: minmax(0, 1fr) 360px; }
 .view-systems { grid-template-columns: minmax(0, 1.2fr) 1fr 1fr; align-items: start; }
@@ -401,3 +407,16 @@ button:disabled, select:disabled { opacity: .45; cursor: not-allowed; }
 .about-text { display: flex; flex-direction: column; gap: 6px; text-align: center; max-width: 640px; }
 .logo-scene { width: 100%; display: flex; justify-content: center; }
 .logo-scene canvas { display: block; border-radius: 16px; background: #0b1238; }
+
+/* ---------------------------------------------------------------- airbrakes */
+.brake-top { display: grid; grid-template-columns: 96px 1fr; gap: 14px; align-items: center; margin: 2px 0 8px; }
+.brake-sketch { width: 96px; height: 96px; }
+.bs-body { fill: var(--card-2, var(--border)); stroke: var(--chart-axis); stroke-width: 1.5; }
+.bs-band { stroke: var(--chart-axis); stroke-width: 1; }
+.bs-flap { fill: var(--c-brake); transition: transform .25s ease-out; }
+.bs-flap.nodata { fill: var(--muted); }
+.bs-flow { fill: none; stroke: var(--chart-axis); stroke-width: 1.2; opacity: .6; }
+.brake-pct { font-size: 34px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--c-brake); }
+.brake-bar { height: 10px; border-radius: 5px; background: var(--chart-grid); overflow: hidden; margin: 6px 0 4px; }
+.brake-bar > div { height: 100%; background: var(--c-brake); border-radius: 5px; transition: width .2s linear; }
+@media (prefers-reduced-motion: reduce) { .bs-flap, .brake-bar > div { transition: none; } }

@@ -1,6 +1,7 @@
 """Synthetic flight generator.
 
-ILLUSTRATIVE ONLY. Drag-free boost/coast, fixed-rate parachute descent, constant wind.
+ILLUSTRATIVE ONLY. Drag-free boost/coast (apart from the airbrakes), fixed-rate parachute
+descent, constant wind.
 It exists to exercise the UI and pipeline (phases, packet loss, dropouts, corrupt
 packets), not to predict real flight performance. Use OpenRocket/RASAero for that.
 """
@@ -24,6 +25,21 @@ SUBSTEP_S = 0.02
 # Assumed horizontal offset between the pad and the ground station antenna.
 GROUND_STATION_OFFSET_M = 300.0
 
+# Airbrake model: fully deployed brakes add K*v^2 of deceleration (0.35 g at 250 m/s).
+# Brakes stay stowed until this long after burnout, and the servo moves at most this fast.
+# Made-up but plausible numbers, tuned so the brakes work through most of the coast.
+AIRBRAKE_K = 0.35 * G / 250.0**2
+AIRBRAKE_LOCKOUT_S = 0.5
+AIRBRAKE_SLEW_PCT_S = 200.0
+# Proportional controller: % deployment per metre the prediction is over target.
+# Like any P-controller it leaves a small miss (~60 ft high at the default overshoot).
+AIRBRAKE_GAIN_PCT_PER_M = 100.0 / 120.0
+
+
+def ballistic_apogee_m(alt: float, vel: float) -> float:
+    """Apogee if the brakes closed now (no drag): the estimate the simulated FC reports."""
+    return alt + (vel * vel / (2 * G) if vel > 0 else 0.0)
+
 
 def boost_accel_for_apogee(apogee_m: float, burn_time_s: float) -> float:
     """Net constant boost acceleration that reaches ``apogee_m`` with no drag.
@@ -45,6 +61,7 @@ class SimState:
     east: float = 0.0
     north: float = 0.0
     phase: Phase = Phase.PAD
+    airbrake_pct: float = 0.0
 
 
 class SimFlight:
@@ -53,9 +70,28 @@ class SimFlight:
     def __init__(self, cfg: SimulationConfig, apogee_ft: float) -> None:
         self.cfg = cfg
         self.apogee_m = apogee_ft * FT_TO_M
-        self.boost_accel = boost_accel_for_apogee(self.apogee_m, cfg.burn_time_s)
+        # With airbrakes the motor over-performs and the brakes take the extra off.
+        overshoot_m = cfg.unbraked_overshoot_ft * FT_TO_M if cfg.airbrakes else 0.0
+        self.boost_accel = boost_accel_for_apogee(self.apogee_m + overshoot_m, cfg.burn_time_s)
         self.state = SimState()
         self.max_alt = 0.0
+
+    def predicted_apogee_m(self) -> float | None:
+        """The simulated FC's apogee estimate (ballistic), reported during coast only."""
+        s = self.state
+        if s.phase != Phase.COAST:
+            return None
+        return ballistic_apogee_m(s.alt, s.vel)
+
+    def _update_airbrakes(self, h: float) -> None:
+        # Deploy in proportion to how far the predicted apogee is over target. Brakes bite
+        # hardest early (drag grows with speed), so this opens wide and eases off.
+        s = self.state
+        want = 0.0
+        if s.phase == Phase.COAST and s.t >= self.cfg.burn_time_s + AIRBRAKE_LOCKOUT_S:
+            want = AIRBRAKE_GAIN_PCT_PER_M * (ballistic_apogee_m(s.alt, s.vel) - self.apogee_m)
+        step = AIRBRAKE_SLEW_PCT_S * h
+        s.airbrake_pct = max(0.0, min(100.0, s.airbrake_pct + max(-step, min(step, want - s.airbrake_pct))))
 
     def launch(self) -> None:
         if self.state.phase == Phase.PAD:
@@ -91,12 +127,16 @@ class SimFlight:
             if s.t >= c.burn_time_s:
                 s.phase = Phase.COAST
         elif s.phase == Phase.COAST:
-            s.acc = -G
+            if self.cfg.airbrakes:
+                self._update_airbrakes(h)
+            s.acc = -G - s.airbrake_pct / 100 * AIRBRAKE_K * s.vel * abs(s.vel)
             s.vel += s.acc * h
             if s.vel <= 0:
                 s.phase = Phase.DROGUE
         elif s.phase == Phase.DROGUE:
             drift = 1.0
+            if self.cfg.airbrakes:
+                self._update_airbrakes(h)  # retract after apogee
             self._approach(-c.drogue_descent_mps, h)
             if s.alt <= c.main_deploy_agl_m:
                 s.phase = Phase.MAIN
@@ -202,6 +242,10 @@ class SimulationSource(TelemetrySource):
             pressure_pa=round(isa_pressure_pa(c.pad_elevation_m + alt_meas), 1),
             temperature_c=round(15.0 - 0.0065 * alt_msl + rng.gauss(0, 0.1), 2),
         )
+        if c.airbrakes:
+            pred = self.flight.predicted_apogee_m()
+            data.airbrake_deploy_pct = round(st.airbrake_pct, 1)
+            data.predicted_apogee_m = round(pred, 1) if pred is not None else None
         horiz = math.hypot(st.east + GROUND_STATION_OFFSET_M, st.north)
         slant = max(10.0, math.hypot(horiz, st.alt))
         rssi = -40.0 - 20.0 * math.log10(slant / 10.0) + rng.gauss(0, 1.5)

@@ -69,6 +69,15 @@ Plain-English guides in `docs/guide/` for people, and `AGENTS.md` (imported by `
 AI coding agents. Why: students graduate and most work is done with AI agents; knowledge that
 only lives in someone's chat history is lost at handoff.
 
+**Airbrakes: display only, controlled onboard** (2026-12)
+Hestia flies airbrakes to land apogee near the 10,000 ft target (IREC scores altitude
+accuracy). The flight computer runs the controller; the ground station only shows the
+deployment % and the FC's predicted apogee it reports, plus the target and the final miss.
+Why: rule 1 (no uplink), and a ground loop would be far too slow anyway. The two packet fields
+are proposed until avionics confirm them. The simulator's controller is a simple proportional
+one on a ballistic apogee estimate, so it opens wide after burnout, eases off, and finishes
+~60 ft high, which is realistic enough to exercise the UI. It is not a design for the real one.
+
 **Decorative ASCII art** (2026-11)
 A spinning ASCII rocket from the `.ork` file: terminal splash, About-page logo scene, sidebar.
 Why: club identity and morale. Kept off the flight screens, paused when hidden, and it respects

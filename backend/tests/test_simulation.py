@@ -55,3 +55,35 @@ def test_pause_emits_nothing():
     src = SimulationSource(SimulationConfig(packet_loss=0.0))
     src.set_paused(True)
     assert src.tick(0.1) is None
+
+
+def _coast_trace(cfg: SimulationConfig):
+    f = SimFlight(cfg, 10_000)
+    f.launch()
+    deploy, pred = [], []
+    while f.state.phase in (Phase.BOOST, Phase.COAST):
+        if f.state.phase == Phase.BOOST:
+            assert f.state.airbrake_pct == 0  # never during the burn
+        f.step(0.1)
+        deploy.append(f.state.airbrake_pct)
+        pred.append(f.predicted_apogee_m())
+    return f, deploy, pred
+
+
+def test_airbrakes_trim_overperforming_motor_to_target():
+    braked, deploy, pred = _coast_trace(SimulationConfig(airbrakes=True, unbraked_overshoot_ft=600))
+    unbraked, _, _ = _coast_trace(SimulationConfig(airbrakes=False))
+    target = 10_000 * 0.3048
+    assert abs(braked.max_alt - target) < 30  # within ~100 ft of 10k
+    assert max(deploy) == 100
+    first = next(p for p in pred if p is not None)
+    assert first > target + 150  # the FC first sees the motor over-performing...
+    assert abs([p for p in pred if p is not None][-1] - braked.max_alt) < 5  # ...and ends on the real apogee
+    assert abs(unbraked.max_alt - target) < 0.01 * target
+
+
+def test_airbrake_fields_in_packets_only_when_enabled():
+    on = SimulationSource(SimulationConfig(airbrakes=True, packet_loss=0, seed=1)).make_packet().data
+    off = SimulationSource(SimulationConfig(airbrakes=False, packet_loss=0, seed=1)).make_packet().data
+    assert on.airbrake_deploy_pct == 0 and on.predicted_apogee_m is None  # on the pad: stowed, no estimate yet
+    assert off.airbrake_deploy_pct is None and off.predicted_apogee_m is None  # "not in packet", never 0

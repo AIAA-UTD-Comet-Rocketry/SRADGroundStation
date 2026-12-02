@@ -47,6 +47,7 @@ def test_mission_info_endpoint():
     with TestClient(create_app(cfg)) as c:
         m = c.get("/api/mission").json()
     assert m["team_id"] == 1100
+    assert m["target_apogee_ft"] == 10_000
     assert m["category"] == "10K Liquid"
     assert m["vehicle"] == "Hestia"
     assert m["motor"] == "RANGER-1"
