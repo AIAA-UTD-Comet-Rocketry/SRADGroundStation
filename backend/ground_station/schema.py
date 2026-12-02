@@ -80,6 +80,13 @@ class FlightData(BaseModel):
     status_flags: int | None = Field(default=None, ge=0)
     pyro_status: int | None = Field(default=None, ge=0)
 
+    # Airbrakes. PROPOSED fields, not in fc_uart_v1 yet; confirm with avionics.
+    # The flight computer runs the airbrake controller. The ground only shows what it reports.
+    # How far the brakes are out, 0 = stowed, 100 = fully deployed.
+    airbrake_deploy_pct: float | None = Field(default=None, ge=0, le=100)
+    # The flight computer's live apogee estimate (what its airbrake controller steers on).
+    predicted_apogee_m: float | None = None
+
 
 class TelemetryFrame(BaseModel):
     """A decoded packet plus metadata attached on the ground."""

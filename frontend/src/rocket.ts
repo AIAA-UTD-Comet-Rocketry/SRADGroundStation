@@ -51,6 +51,8 @@ export interface MissionInfo {
   motor_type: string;
   oxidizer: string;
   fuel: string;
+  /** category target apogee, ft AGL (IREC scores how close we get) */
+  target_apogee_ft: number | null;
 }
 
 export function useMission(): MissionInfo | null {

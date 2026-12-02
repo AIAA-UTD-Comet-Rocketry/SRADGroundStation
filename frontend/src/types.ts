@@ -27,6 +27,10 @@ export interface FlightData {
   yaw_deg: number | null;
   status_flags: number | null;
   pyro_status: number | null;
+  /** PROPOSED: 0 = stowed, 100 = fully deployed */
+  airbrake_deploy_pct: number | null;
+  /** PROPOSED: the flight computer's live apogee estimate */
+  predicted_apogee_m: number | null;
 }
 
 export interface TelemetryFrame {

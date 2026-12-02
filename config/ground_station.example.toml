@@ -28,6 +28,8 @@ wind_north_mps = 1.5
 drogue_descent_mps = 25.0
 main_descent_mps = 6.0
 main_deploy_agl_m = 450.0
+airbrakes = true               # simulate airbrakes (deploy after burnout, trim to apogee_ft)
+unbraked_overshoot_ft = 600    # how much higher the sim motor would go without airbrakes
 # seed = 1                    # set for repeatable runs
 
 [serial]
@@ -63,3 +65,4 @@ motor = "RANGER-1"                # our liquid engine (the .ork may use a stand-
 motor_type = "Liquid bipropellant"
 oxidizer = "Nitrous oxide (N2O)"
 fuel = "Isopropyl alcohol (IPA)"
+target_apogee_ft = 10000          # category target; IREC scores how close apogee gets. Shown on the dashboard

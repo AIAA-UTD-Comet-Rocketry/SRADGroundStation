@@ -14,6 +14,7 @@ import { Controls, EventLog, GpsPanel, ImuPanel, LinkPanel, RecordingPanel, Vide
 import { RocketProfile } from "./components/RocketProfile";
 import { LogoScene } from "./v3/LogoScene";
 import { VideoView } from "./v3/VideoView";
+import { AirbrakeCard, apogeeMissM, targetApogeeM } from "./v3/Airbrakes";
 
 export default function App() {
   const t = useTelemetry();
@@ -36,11 +37,19 @@ export default function App() {
     return {
       alt: live(derived.alt, u.alt),
       vel: live(derived.vel, u.vel),
+      // airbrakes only work between burnout and apogee, so zoom the chart to that part
+      brake: (() => {
+        const n = derived.descentX == null ? derived.x.length : derived.x.findIndex((v) => v > (derived.descentX as number) + 5);
+        const end = n < 0 ? derived.x.length : n;
+        return { x: derived.x.slice(0, end), y: derived.brake.slice(0, end) };
+      })(),
       altPred: p && pred ? { x: p.x, y: pred.altitude_m.map(u.alt) } : null,
       velPred: p && pred ? { x: p.x, y: pred.vertical_velocity_mps.map(u.vel) } : null,
     };
   }, [derived, pred, units]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const targetM = targetApogeeM(mission);
+  const missM = apogeeMissM(t.latest, derived, mission);
   const health = healthRows(t.status, t.socket, t.latest, t.rejects, state);
   const head = (v: number | null, unit: string) => (v == null ? "—" : `${fmt(v)} ${unit}`);
 
@@ -55,6 +64,7 @@ export default function App() {
       colorVar="--c-alt"
       theme={theme}
       version={t.version}
+      refLine={targetM != null ? { y: u.alt(targetM) as number, label: `Target ${fmt(u.alt(targetM))} ${u.altUnit}` } : null}
     />
   );
   const velChart = (
@@ -70,7 +80,29 @@ export default function App() {
       version={t.version}
     />
   );
-  const timeline = <MissionTimeline events={t.events} rocket={rocket} phase={d?.phase ?? null} hasData={!!t.latest} u={u} />;
+  const brakeChart = (
+    <FlightChart
+      title="Airbrake deployment"
+      icon={Icon.brake()}
+      axisLabel="Deployed (%)"
+      headline={d?.airbrake_deploy_pct != null ? `${fmt(d.airbrake_deploy_pct)} %` : "—"}
+      live={charts.brake}
+      predicted={null}
+      colorVar="--c-brake"
+      theme={theme}
+      version={t.version}
+      yRange={[0, 100]}
+      showLegend={false}
+    />
+  );
+  const airbrakes = <AirbrakeCard latest={t.latest} derived={derived} mission={mission} u={u} state={state} />;
+  const timelineEvents = useMemo(
+    () => (derived.airbrakeEvent ? [...t.events, derived.airbrakeEvent] : t.events),
+    [t.events, derived.airbrakeEvent],
+  );
+  const timeline = (
+    <MissionTimeline events={timelineEvents} rocket={rocket} phase={d?.phase ?? null} hasData={!!t.latest} u={u} airbrakes={derived.hasAirbrakes} />
+  );
   const map = (big = false) => <TrackMap derived={derived} rocket={rocket} u={u} big={big} isSim={isSim} />;
 
   let body;
@@ -78,11 +110,13 @@ export default function App() {
     case "telemetry":
       body = (
         <div className="view view-telemetry">
-          <div className="col-2">
+          <div className={`col-2 ${derived.hasAirbrakes ? "three" : ""}`}>
             {altChart}
             {velChart}
+            {derived.hasAirbrakes && brakeChart}
           </div>
           <div className="col-side">
+            {airbrakes}
             <LatestPacket frame={t.latest} />
             <LinkPanel status={t.status} socket={t.socket} />
             <ImuPanel latest={t.latest} />
@@ -152,7 +186,7 @@ export default function App() {
       body = (
         <div className="view view-dash">
           {isSim && <SimBar status={t.status} />}
-          <KpiRow latest={t.latest} derived={derived} u={u} state={state} />
+          <KpiRow latest={t.latest} derived={derived} u={u} state={state} targetM={targetM} missM={missM} />
           <div className="dash-row1">
             <RocketStatusCard rocket={rocket} mission={mission} latest={t.latest} u={u} state={state} />
             {altChart}

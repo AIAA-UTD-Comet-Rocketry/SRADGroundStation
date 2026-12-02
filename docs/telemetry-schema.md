@@ -27,6 +27,8 @@ Source of truth: `backend/ground_station/schema.py` (mirrored in `frontend/src/t
 | `accel_x/y/z_mps2` | float? | m/s² | body frame, as reported; axes and gravity handling TBC |
 | `pitch/roll/yaw_deg` | float? | deg | angle vs. rate TBC |
 | `status_flags`, `pyro_status` | int? | — | raw bitfields |
+| `airbrake_deploy_pct` | float? 0–100 | % | **proposed.** How far the airbrakes are out (0 = stowed). Measured position if the FC has it, else commanded |
+| `predicted_apogee_m` | float? | m AGL | **proposed.** The FC's live apogee estimate, the number its airbrake controller steers on. Send during coast only |
 
 `sequence` may be null when the over-the-air format has no packet counter; packet loss
 is then shown as "n/a" and only staleness is tracked.
@@ -106,3 +108,5 @@ One JSON object per line over serial, using the field names above, optionally wi
 - Packet rate over the radio?
 - Which sensor produces the altitude — and is it the same sensor as the official altimeter (IREC §2.5)?
 - How is the FSM state decided onboard? Can the packet carry time since liftoff?
+- Airbrakes: can the packet carry deployment % (measured or commanded?) and the FC's predicted
+  apogee? Which estimator does the controller use (ballistic, drag model, Kalman)?

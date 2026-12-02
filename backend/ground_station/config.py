@@ -41,6 +41,10 @@ class SimulationConfig:
     drogue_descent_mps: float = 25.0
     main_descent_mps: float = 6.0
     main_deploy_agl_m: float = 450.0
+    # Simulated airbrakes. The motor is made to over-perform by this much, and the brakes
+    # (deployed only after burnout, like IREC requires) trim the flight back to apogee_ft.
+    airbrakes: bool = True
+    unbraked_overshoot_ft: float = 600.0
     seed: int | None = None
 
 
@@ -81,6 +85,9 @@ class MissionConfig:
     motor_type: str = "Liquid bipropellant"
     oxidizer: str = "Nitrous oxide (N2O)"
     fuel: str = "Isopropyl alcohol (IPA)"
+    # Target apogee (ft AGL) for the category. IREC scores how close apogee gets to it,
+    # which is why Hestia flies airbrakes. None hides the target on the dashboard.
+    target_apogee_ft: float | None = 10_000
 
 
 @dataclass

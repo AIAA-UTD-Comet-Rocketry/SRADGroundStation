@@ -20,6 +20,7 @@ export const Icon = {
   rocket: (s?: number) => <I size={s} d="M14 4c3-1 6-1 6-1s0 3-1 6l-6 6-4-4 5-7Zm-5 7-4 1-2 3 4 1m6 2-1 4 3-2 1-4m-8 0-2 4 4-2" />,
   mountain: (s?: number) => <I size={s} d="m3 19 6-10 4 6 3-4 5 8H3Z" />,
   gauge: (s?: number) => <I size={s} d="M4 16a8 8 0 1 1 16 0M12 16l4-5" />,
+  brake: (s?: number) => <I size={s} d="M10 3h4v18h-4V3Zm0 9-4-4m8 4 4-4" />,
   bolt: (s?: number) => <I size={s} d="M3 12h4l3-7 4 14 3-7h4" />,
   trophy: (s?: number) => <I size={s} d="M8 4h8v5a4 4 0 0 1-8 0V4Zm0 2H4a3 3 0 0 0 4 4m8-4h4a3 3 0 0 1-4 4M12 13v4m-4 3h8" />,
   clock: (s?: number) => <I size={s} d="M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm0-12v4l3 2M9 2h6" />,

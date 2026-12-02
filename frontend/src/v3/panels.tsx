@@ -20,12 +20,15 @@ export function MissionTimeline({
   phase,
   hasData,
   u,
+  airbrakes = false,
 }: {
   events: FlightEvent[];
   rocket: RocketModel | null;
   phase: Phase | null;
   hasData: boolean;
   u: UnitFmt;
+  /** the packets carry airbrake data, so show an "Airbrakes deployed" step */
+  airbrakes?: boolean;
 }) {
   const pe = rocket?.predicted?.events ?? [];
   const t = (type: string, nth = 0) => pe.filter((e) => e.type === type)[nth]?.t ?? null;
@@ -33,6 +36,7 @@ export function MissionTimeline({
   const steps: Step[] = [
     { label: "Liftoff", est: t("liftoff") != null ? 0 : null, match: (e) => e.to_phase === "BOOST" },
     { label: "Motor burnout", est: t("burnout"), match: (e) => e.from_phase === "BOOST" },
+    ...(airbrakes ? [{ label: "Airbrakes deployed", est: null, match: (e: FlightEvent) => e.name === "Airbrakes deployed" }] : []),
     {
       label: `Apogee${apo != null ? ` (est. ${fmt(u.alt(apo))} ${u.altUnit})` : ""}`,
       est: t("apogee"),
@@ -137,6 +141,11 @@ export function healthRows(
       name: "Recovery / pyro",
       ...(d?.pyro_status == null ? { level: "off" as Level, text: "Not in packet" } : { level: "ok" as Level, text: "Reported" }),
       value: d?.pyro_status != null ? `0x${d.pyro_status.toString(16).padStart(2, "0").toUpperCase()} raw` : undefined,
+    },
+    {
+      name: "Airbrakes",
+      ...(d?.airbrake_deploy_pct == null ? { level: "off" as Level, text: "Not in packet" } : pkt(true, d.airbrake_deploy_pct > 0.5 ? "Deployed" : "Stowed")),
+      value: d?.airbrake_deploy_pct != null ? `${fmt(d.airbrake_deploy_pct)} %` : undefined,
     },
     {
       name: "Packet integrity",
